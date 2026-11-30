@@ -7,3 +7,4 @@ dist/
 release/
 portable.flag
 data/
+build_exe.log

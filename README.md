@@ -90,7 +90,8 @@ A normál grafikus indításhoz grafikus munkamenet szükséges. A `--smoke-test
 
 - Windows x64 gépen a `build_exe.bat` telepíti a rögzített fejlesztői függőségeket, futtatja a teszteket, elkészíti és elindítja a PyInstaller onedir csomagot. Az EXE a `dist\FootballIntelligence\FootballIntelligence.exe` útvonalra, a ZIP a `release\FootballIntelligencePortable.zip` útvonalra kerül.
 - A `build_installer.bat` az Inno Setup 6 fordítóját használja. Eltérő helyhez állítsd be az `FIAI_ISCC` változót. A telepítő a `release\FootballIntelligenceSetup.exe` útvonalra kerül.
-- A GitHub Actions Windows-workflow csomagolást, EXE-indítást, portable indítást, telepítést és eltávolítást futtat, majd csatolja a kiadásokat.
+- Ha a helyi build megáll, a forrásmappában a `build_exe.log` fájlban keresd az utolsó számozott lépést és az azt követő hibát. A szkript az egész forrás-ZIP kibontása után futtatható. A Windows-buildhez 64 bites Python 3.12 kell, amelyet a szkript a `py -3.12` vagy a PATH-ból elérhető `python` paranccsal keres.
+- A GitHub Actions Windows-workflow csomagolást, EXE-indítást, portable indítást, telepítést és eltávolítást futtat. A kész csomagot bejelentkezve a sikeres futás **Artifacts** részéből töltheted le. [Windows-buildek](https://github.com/zocsegggggg/tippmixprobot/actions/workflows/windows.yml)
 - Frissítés előtt készíts mentést. Portable módban az új alkalmazásmappába helyezhető át a régi `data` mappa, ha mindkét példány zárva van.
 
 A `fiai/ui` tartalmazza a Qt-nézeteket és háttérfeladatok bekötését, a `fiai/analytics.py` a modellezést és validálást, a `fiai/sources.py` az adatadaptert, a `fiai/storage.py` a tárat és sémaverziót. A `tests` mappában az automatizált ellenőrzések találhatók. A [teljes specifikáció](MASTER_SPEC.md), a [megvalósítási állapot](IMPLEMENTATION_STATUS.md) és a [külső licencek](THIRD_PARTY.md) külön dokumentumban szerepelnek.
