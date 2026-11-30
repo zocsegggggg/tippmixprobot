@@ -1,0 +1,18 @@
+altgraph==0.17.5
+anyio==4.16.0
+certifi==2026.11.20
+colorama==0.4.6; sys_platform == "win32"
+h11==0.16.0
+httpcore==1.0.9
+idna==3.20
+iniconfig==2.3.1
+packaging==26.4
+pefile==2023.2.7; sys_platform == "win32"
+pluggy==1.7.0
+pyinstaller-hooks-contrib==2026.10
+PySide6_Addons==6.8.3
+PySide6_Essentials==6.8.3
+pywin32-ctypes==0.2.3; sys_platform == "win32"
+setuptools==84.2.1
+shiboken6==6.8.3
+typing_extensions==4.16.0

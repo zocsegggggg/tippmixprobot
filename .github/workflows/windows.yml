@@ -1,0 +1,51 @@
+name: Windows desktop build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Build and launch packaged EXE
+        shell: cmd
+        run: build_exe.bat
+      - name: Create installer
+        shell: pwsh
+        run: |
+          $env:FIAI_ISCC = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $env:FIAI_ISCC)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          cmd /c build_installer.bat
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify portable and install/uninstall
+        shell: pwsh
+        run: |
+          Expand-Archive release/FootballIntelligencePortable.zip -DestinationPath "$env:RUNNER_TEMP/Portable test"
+          $exe = "$env:RUNNER_TEMP/Portable test/FootballIntelligence/FootballIntelligence.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+          $dir = "$env:RUNNER_TEMP/FIAI Installer"
+          $p = Start-Process release/FootballIntelligenceSetup.exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"") -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+          $p = Start-Process "$dir/FootballIntelligence.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+          $p = Start-Process "$dir/unins000.exe" -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FootballIntelligence-Windows-x64
+          path: release/*
+          if-no-files-found: error
