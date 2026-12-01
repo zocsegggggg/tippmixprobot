@@ -93,7 +93,7 @@ def test_storage_rejects_duplicates_atomically(tmp_path):
         store.save_matches([match, replace(match, home_goals=5)])
     assert not store.matches(demo=True)
     with sqlite3.connect(store.path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
 
 
 def test_openfootball_variants():

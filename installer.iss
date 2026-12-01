@@ -1,5 +1,5 @@
 ﻿#define AppName "Football Intelligence AI"
-#define AppVersion "0.1.0"
+#define AppVersion "2.0.0"
 [Setup]
 AppId={{4F29F221-B9B7-4683-AE51-D65487D819F5}
 AppName={#AppName}

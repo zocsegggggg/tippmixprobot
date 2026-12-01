@@ -29,6 +29,27 @@ CREATE TABLE IF NOT EXISTS source_snapshots (
 );
 """
 
+SCHEMA_V2 = """
+CREATE TABLE IF NOT EXISTS saved_slips (
+    id INTEGER PRIMARY KEY,
+    combination_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    demo INTEGER NOT NULL CHECK(demo IN (0, 1)),
+    snapshot TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS saved_slips_created ON saved_slips(created_at DESC);
+CREATE TABLE IF NOT EXISTS archive_checks (
+    id INTEGER PRIMARY KEY,
+    slip_id INTEGER NOT NULL REFERENCES saved_slips(id),
+    created_at TEXT NOT NULL,
+    snapshot TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS event_reviews (
+    match_id TEXT PRIMARY KEY REFERENCES matches(id),
+    snapshot TEXT NOT NULL
+);
+"""
+
 
 class Store:
     def __init__(self, path: Path):
@@ -37,12 +58,27 @@ class Store:
         with self.connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version == 0:
-                db.executescript(
-                    "BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version=1;\nCOMMIT;"
-                )
-            elif version != 1:
-                raise ValueError(f"Ismeretlen adatbázisverzió ({version}).")
+        if version == 1:
+            self.backup(self.backup_path("before-v2"))
+        with self.connection() as db:
+            self.migrate(db)
+
+    @staticmethod
+    def migrate(db):
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version in (0, 1):
+            script = (SCHEMA if version == 0 else "") + SCHEMA_V2
+            db.executescript(
+                "BEGIN IMMEDIATE;\n" + script + "\nPRAGMA user_version=2;\nCOMMIT;"
+            )
+        elif version != 2:
+            raise ValueError(f"Ismeretlen adatbázisverzió ({version}).")
+
+    def backup_path(self, purpose: str) -> Path:
+        folder = self.path.parent.parent / "backups"
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+        return folder / f"fiai-{purpose}-{stamp}.sqlite3"
 
     @contextmanager
     def connection(self):
@@ -52,7 +88,7 @@ class Store:
             db.execute("PRAGMA trusted_schema=OFF")
             yield db
 
-    def save_matches(self, matches: list[Match], snapshot=None):
+    def save_matches(self, matches: list[Match], snapshot=None, *, event_review=None):
         ids = {match.id for match in matches}
         if len(ids) != len(matches):
             raise ValueError("Az adatállomány ismétlődő mérkőzésazonosítót tartalmaz.")
@@ -83,6 +119,22 @@ class Store:
                     "INSERT OR REPLACE INTO source_snapshots VALUES (?, ?, ?, ?, ?)",
                     snapshot,
                 )
+
+            if event_review is not None:
+                db.execute(
+                    "INSERT OR REPLACE INTO event_reviews VALUES (?, ?)",
+                    (
+                        matches[0].id,
+                        json.dumps(event_review, ensure_ascii=False, allow_nan=False),
+                    ),
+                )
+
+    def event_review(self, match_id: str):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT snapshot FROM event_reviews WHERE match_id=?", (match_id,)
+            ).fetchone()
+        return json.loads(row["snapshot"]) if row else None
 
     def matches(self, *, demo=False) -> list[Match]:
         with self.connection() as db:
@@ -176,6 +228,46 @@ class Store:
                 (int(demo),),
             ).fetchall()
 
+    def record_slip(self, snapshot: dict) -> int:
+        with self.connection() as db:
+            return db.execute(
+                "INSERT INTO saved_slips(combination_id, created_at, demo, snapshot) VALUES (?, ?, ?, ?)",
+                (
+                    snapshot["id"],
+                    snapshot["created_at"],
+                    int(snapshot["demo"]),
+                    json.dumps(snapshot, ensure_ascii=False, allow_nan=False),
+                ),
+            ).lastrowid
+
+    def saved_slips(self):
+        with self.connection() as db:
+            return [
+                (row["id"], json.loads(row["snapshot"]))
+                for row in db.execute(
+                    "SELECT id, snapshot FROM saved_slips ORDER BY created_at DESC, id DESC"
+                )
+            ]
+
+    def record_slip_check(self, slip_id: int, snapshot: dict):
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO archive_checks(slip_id, created_at, snapshot) VALUES (?, ?, ?)",
+                (
+                    slip_id,
+                    snapshot["checked_at"],
+                    json.dumps(snapshot, ensure_ascii=False),
+                ),
+            )
+
+    def latest_slip_check(self, slip_id: int):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT snapshot FROM archive_checks WHERE slip_id=? ORDER BY id DESC LIMIT 1",
+                (slip_id,),
+            ).fetchone()
+        return json.loads(row["snapshot"]) if row else None
+
     def backup(self, destination: Path):
         with destination.open("xb"):
             pass
@@ -195,13 +287,14 @@ class Store:
             sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)
         ) as backup:
             backup.execute("PRAGMA trusted_schema=OFF")
-            if backup.execute("PRAGMA user_version").fetchone()[0] != 1:
+            version = backup.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (1, 2):
                 raise ValueError("A mentés adatbázisverziója nem támogatott.")
             schema_query = (
                 "SELECT type, name, sql FROM sqlite_master ORDER BY type, name"
             )
             with closing(sqlite3.connect(":memory:")) as expected:
-                expected.executescript(SCHEMA)
+                expected.executescript(SCHEMA + (SCHEMA_V2 if version == 2 else ""))
                 if (
                     backup.execute(schema_query).fetchall()
                     != expected.execute(schema_query).fetchall()
@@ -213,9 +306,9 @@ class Store:
                 backup.execute("PRAGMA foreign_key_check").fetchone() is not None
             ):
                 raise ValueError("A mentés integritás-ellenőrzése sikertelen.")
-            safety = self.path.parent.parent / "backups"
-            safety.mkdir(parents=True, exist_ok=True)
-            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
-            self.backup(safety / f"fiai-restore-{stamp}.sqlite3")
-            with self.connection() as target:
-                backup.backup(target)
+            with closing(sqlite3.connect(":memory:")) as ready:
+                backup.backup(ready)
+                self.migrate(ready)
+                self.backup(self.backup_path("restore"))
+                with self.connection() as target:
+                    ready.backup(target)

@@ -96,6 +96,18 @@ class Forecast:
             estimates[market] = p, max(0.0, center - radius), min(1.0, center + radius)
         return estimates
 
+    def simulate_adaptive(self, *, seed=42, target=0.012, maximum=32768):
+        if not 4096 <= maximum <= 200000 or not 0 < target < 0.5:
+            raise ValueError("Érvénytelen adaptív szimulációs beállítás.")
+        count = 4096
+        while True:
+            result = self.simulate(runs=count, seed=seed)
+            if count == maximum or all(
+                (hi - lo) / 2 <= target for _, lo, hi in result.values()
+            ):
+                return count, result
+            count = min(maximum, count * 2)
+
 
 def history(match: Match, matches: list[Match], *, as_of=None) -> list[Match]:
     start = match.day - timedelta(days=365)
@@ -173,9 +185,18 @@ def team_summary(
     }
 
 
-def backtest(matches: list[Match], *, limit=400, league=None) -> dict:
+def backtest(
+    matches: list[Match], *, limit=400, league=None, since=None, until=None
+) -> dict:
     results = sorted(
-        (m for m in matches if m.finished and (league is None or m.league == league)),
+        (
+            m
+            for m in matches
+            if m.finished
+            and (league is None or m.league == league)
+            and (since is None or since <= m.day)
+            and (until is None or m.day <= until)
+        ),
         key=lambda m: m.day,
     )[-limit:]
     rows = []

@@ -20,6 +20,15 @@ jobs:
       - name: Build and launch packaged EXE
         shell: cmd
         run: build_exe.bat
+      - name: Verify packaged display scaling
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'dist/FootballIntelligence/FootballIntelligence.exe'
+          foreach ($scale in '1.25', '1.5', '2') {
+            $env:QT_SCALE_FACTOR = $scale
+            $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -Wait -PassThru
+            if ($process.ExitCode) { exit $process.ExitCode }
+          }
       - name: Create installer
         shell: pwsh
         run: |

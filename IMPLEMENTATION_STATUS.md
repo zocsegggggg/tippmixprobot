@@ -2,6 +2,23 @@
 
 A teljes követelménylista a [MASTER_SPEC.md](MASTER_SPEC.md) fájlban található. Ez a dokumentum a helyi forrásverzió ellenőrzési eredményeit rögzíti.
 
+## V2.0
+
+A [V2.0 specifikáció](MASTER_SPEC_V2.md) alapján a következő fejlesztések kerültek a programba.
+
+| Terület | Ellenőrzött megvalósítás | Fennmaradó feladat |
+| --- | --- | --- |
+| Felület | Monokróm sötét és világos téma, közös SVG-ikonok, összecsukható navigáció, öt onboardinglépés, egyszerű és haladó mód. Naptári és gördülő szűrők, mérkőzésfülek, kalibrációs diagram. | További hozzáférhetőségi ellenőrzés és a teljes specifikációban szereplő diagramok. |
+| Szelvénygenerátor | Kockázati, odds-, idő-, piac-, liga- és mintaszűrés, szabályfájl, megszakítás, keresési korlát, ismételt időellenőrzés. Manuális és modell-fair odds. A beállítások a kombinációkat szűrik. | A heurisztikus kockázati skála külön történelmi kalibrációja, validált meccsek közötti függőség, részleges ázsiai piaci elszámolás. |
+| Archívum | Változatlan mentett előrejelzések, demójelölés, külön ellenőrzési előzmény, export, sikeres és sikertelen eredmények megőrzése. SQLite v1→v2 migráció mentéssel, v1-visszaállítási teszttel. | További dátum- és odds-szűrés az archívumban. |
+| AI | Bizonyítékjegyzék forrásazonosítókkal, ellenőrzött JSON-séma, kizárólag hivatkozott forrás- vagy modellszámok, bővített magyar tudásjegyzetek, beszélgetés exportálása. | Valódi Ollama-következtetés ezen a gépen, teljes beszélgetéskezelés és a részletes szakértői pipeline. |
+| Adatforrások | OpenFootball öt ligával, CSV és történelmi StatsBomb JSON. Egyező csapatneveknél forrásütközés-szűrés. Az ellenőrzés 3 504 OpenFootball-meccset olvasott, ebből 2 001 befejezett. Egy valódi StatsBomb-import 3 440 rendes játékidejű eseményt, 27 játékos összesítését és két történelmi kezdőt mutatott. | Aktuális sérülési, időjárási és játékvezetői adatok, további forrásengedélyek és az eltérő csapatnév-aliasok kezelése. |
+| Modellek | Helyszínspecifikus Poisson, korábbi Elo és Dixon–Coles összevetés, kalibráció, reprodukálható adaptív Monte Carlo, külön rátaérzékenység. | Új modellek önálló validációja, részletes játékos- és taktikai predikció, automatikus modellpromóció. |
+| Kompatibilitás | Helyi verziózott szabály és külön szolgáltatói státusz. A szolgáltatói közvetlen ellenőrzés kikapcsolt. | Élő szolgáltatói ajánlat vagy fogadási felület csak dokumentált engedéllyel és megfelelő adatokkal integrálható. |
+| Ellenőrzés | 38 helyi pytest-teszt, Qt navigáció 1366×768, 1920×1080, 2560×1440 és 3840×2160 méretben. A GitHub Windows-folyamat külön 125%, 150% és 200% méretezési indítási próbát tartalmaz. | A teljes specifikációs és végfelhasználói tesztmátrix. |
+
+## V1 kiinduló állapot
+
 | Követelménycsoport | Állapot | Elérhető és fennmaradó munka |
 | --- | --- | --- |
 | 1–4 · Alaparchitektúra | TESTED | Moduláris Python/PySide6 kliens, helyi konfiguráció, forgó naplózás, SQLite WAL és v1 séma. |

@@ -1,126 +1,123 @@
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QGridLayout,
-    QHBoxLayout,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from .widgets import Pitch, display_time, heading, label, panel, table, upcoming
+from ..sources import LEAGUES
+from ..time_ranges import BUDAPEST, local_day, now_utc
+from .widgets import display_time, heading, label, table, upcoming
 
 
 class Dashboard(QWidget):
-    def __init__(self, navigate, open_match):
+    def __init__(self, navigate, open_match, open_recent, sync):
         super().__init__()
-        self.open_match = open_match
         self.fixtures = []
+        self.recent = []
         layout = QVBoxLayout(self)
-        layout.setSpacing(15)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
         heading(layout, "Áttekintés")
-        hero = QWidget()
-        grid = QGridLayout(hero)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.addWidget(Pitch(), 0, 0)
-        overlay = QWidget()
-        overlay.setObjectName("heroOverlay")
-        overlay.setStyleSheet("QWidget#heroOverlay {background: transparent;}")
-        hero_layout = QVBoxLayout(overlay)
-        hero_layout.setContentsMargins(23, 13, 20, 13)
-        hero_layout.setSpacing(5)
-        self.hero_tag = label("MÉRKŐZÉSFIGYELŐ", "heroTag")
-        hero_layout.addWidget(self.hero_tag)
-        hero_layout.addWidget(label("Következő 72 óra", "heroTitle"))
-        self.hero_note = label("", "muted")
-        hero_layout.addWidget(self.hero_note)
-        button = QPushButton("Mérkőzések megnyitása  →")
-        button.setObjectName("primary")
-        button.clicked.connect(lambda: navigate("matches"))
-        hero_layout.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
-        hero_layout.addStretch()
-        grid.addWidget(overlay, 0, 0)
-        layout.addWidget(hero)
+        self.state = label("A mérkőzések figyelése szünetel.", "muted")
+        layout.addWidget(self.state)
 
         metrics = QHBoxLayout()
         self.metrics = []
-        for title, footer in (
-            ("KÖZELGŐ", "72 órás ablak"),
-            ("EREDMÉNYEK", "Tárolt végeredmények"),
-            ("SOROZATOK", "Az aktuális adatnézetben"),
-            ("ADATFORRÁSOK", "Az aktuális adatnézetben"),
+        for title in (
+            "Mai mérkőzések",
+            "Közelgő mérkőzések",
+            "Számolt elemzések",
+            "Utolsó adatfrissítés",
         ):
-            card, content = panel()
-            content.addWidget(label(title, "eyebrow"))
-            value = label("0", "metric")
-            content.addWidget(value)
-            content.addWidget(label(footer, "muted"))
-            metrics.addWidget(card, 1)
+            column = QVBoxLayout()
+            column.setSpacing(4)
+            column.addWidget(label(title, "muted"))
+            value = label("—", "metric")
+            column.addWidget(value)
+            metrics.addLayout(column, 1)
             self.metrics.append(value)
         layout.addLayout(metrics)
 
-        lower = QHBoxLayout()
-        fixtures, fixture_layout = panel()
-        fixture_layout.addWidget(label("Közelgő mérkőzések", "section"))
+        line = QFrame()
+        line.setObjectName("divider")
+        layout.addWidget(line)
+        title = QHBoxLayout()
+        title.addWidget(label("Közelgő mérkőzések", "section"), 1)
+        find = QPushButton("Mérkőzés keresése")
+        find.clicked.connect(lambda: navigate("matches"))
+        title.addWidget(find)
+        layout.addLayout(title)
+        self.view, self.model = table(("Mérkőzés", "Kezdés", "Bajnokság", "Elemzés"))
+        for index, width in enumerate((320, 132, 130, 120)):
+            self.view.setColumnWidth(index, width)
+        self.view.clicked.connect(lambda index: open_match(self.fixtures[index.row()]))
+        self.view.activated.connect(
+            lambda index: open_match(self.fixtures[index.row()])
+        )
+        layout.addWidget(self.view, 3)
         self.empty = label("", "muted")
-        fixture_layout.addWidget(self.empty)
-        self.view, self.model = table(("Mérkőzés", "Kezdés", "Liga"))
-        self.view.setColumnWidth(1, 145)
-        self.view.setColumnWidth(2, 115)
-        self.view.doubleClicked.connect(
-            lambda index: self.open_match(self.fixtures[index.row()])
-        )
-        fixture_layout.addWidget(self.view)
-        lower.addWidget(fixtures, 7)
+        layout.addWidget(self.empty)
 
-        info, info_layout = panel()
-        info.setMinimumWidth(220)
-        info_layout.addWidget(label("Adatállapot", "section"))
-        self.mode = label("", "mode")
-        info_layout.addWidget(self.mode)
-        self.source = label("", "muted")
-        self.source.setWordWrap(True)
-        info_layout.addWidget(self.source)
-        info_layout.addStretch()
-        manage = QPushButton("Adatforrások  →")
-        manage.clicked.connect(lambda: navigate("sources"))
-        info_layout.addWidget(manage, 0, Qt.AlignmentFlag.AlignLeft)
-        lower.addWidget(info, 3)
-        layout.addLayout(lower, 1)
-
-    def update_data(self, matches, demo):
-        entries = upcoming(matches)
-        self.fixtures = entries[:20]
-        self.hero_note.setText(
-            f"{len(entries)} mérkőzés · időpont nélküli események külön jelölve"
+        bottom = QHBoxLayout()
+        bottom.addWidget(label("Legutóbbi elemzések", "section"), 1)
+        for text, action in (
+            ("Új szimuláció", lambda: navigate("slips")),
+            ("AI megkérdezése", lambda: navigate("chat")),
+            ("Adatfrissítés", sync),
+        ):
+            button = QPushButton(text)
+            button.clicked.connect(action)
+            bottom.addWidget(button)
+        layout.addLayout(bottom)
+        self.recent_view, self.recent_model = table(("Mérkőzés", "Kezdés", "Elemzés"))
+        self.recent_view.clicked.connect(
+            lambda index: open_recent(self.recent[index.row()])
         )
+        self.recent_view.activated.connect(
+            lambda index: open_recent(self.recent[index.row()])
+        )
+        layout.addWidget(self.recent_view, 2)
+        self.recent_empty = label("A megnyitott elemzések itt jelennek meg.", "muted")
+        layout.addWidget(self.recent_empty)
+        layout.addStretch()
+
+    def update_data(self, matches, demo, *, analyzed=None, last_sync=None):
+        analyzed = analyzed or {}
+        fixtures = upcoming(matches)
+        self.fixtures = fixtures[:20]
+        today = now_utc().astimezone(BUDAPEST).date()
+        self.recent = [m for m in reversed(tuple(analyzed.values())) if m is not None][
+            :10
+        ]
         for metric, value in zip(
             self.metrics,
             (
-                len(entries),
-                sum(m.finished for m in matches),
-                len({m.league for m in matches}),
-                len({m.source for m in matches}),
+                sum(local_day(m) == today for m in matches),
+                len(fixtures),
+                sum(m is not None for m in analyzed.values()),
+                last_sync or "—",
             ),
         ):
             metric.setText(str(value))
         self.model.replace(
             [
-                (f"{m.home}  –  {m.away}", display_time(m), m.league)
+                (
+                    f"{m.home}  –  {m.away}",
+                    display_time(m),
+                    LEAGUES.get(m.league, (m.league,))[0],
+                    "Elemzés kész" if analyzed.get(m.id) else "Megnyitható",
+                )
                 for m in self.fixtures
             ]
         )
-        self.empty.setText(
-            "Ebben az időablakban nincs tárolt mérkőzés."
-            if not entries
-            else "Az adatlap dupla kattintással nyitható meg."
+        self.recent_model.replace(
+            [
+                (f"{m.home}  –  {m.away}", display_time(m), "Elemzés kész")
+                for m in self.recent
+            ]
         )
-        self.mode.setText("DEMO · SZIMULÁLT ADATOK" if demo else "VALÓS ADATOK")
-        latest = max((m.day for m in matches if m.finished), default=None)
-        if demo:
-            self.source.setText("Fiktív csapatok és generált eredmények.")
-        elif latest:
-            self.source.setText(f"Legutóbbi tárolt végeredmény: {latest:%Y.%m.%d.}")
-        else:
-            self.source.setText(
-                "Importálj CSV-t vagy frissítsd az OpenFootball adatait az Adatforrások oldalon."
-            )
+        self.empty.setText(
+            "Nincs közelgő mérkőzés a tárolt adatokban." if not self.fixtures else ""
+        )
+        self.empty.setVisible(not self.fixtures)
+        self.view.setVisible(bool(self.fixtures))
+        self.view.setMaximumHeight(41 + 44 * max(3, min(len(self.fixtures), 10)))
+        self.recent_view.setVisible(bool(self.recent))
+        self.recent_view.setMaximumHeight(41 + 44 * max(1, min(len(self.recent), 6)))
+        self.recent_empty.setVisible(not self.recent)
