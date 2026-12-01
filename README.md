@@ -54,6 +54,8 @@ Válaszd az **Importált odds** típust, majd egy UTF-8 CSV-t a következő oszl
 match_id,market,odds,captured_at,kickoff
 ```
 
+### Modellértékelés
+
 - A **Statisztikák** oldalon bajnokság szerint szűrhető, legfeljebb 400 mérkőzésből álló időrendi 1X2 visszateszt fut. Megjelenik a Brier-pontszám, log loss, találati arány, ligaalapú referencia, Elo és valószínűségi gyakoriságtábla. Elegendő minta esetén egy korábbi időszakon illesztett hőmérsékleti kalibrációt későbbi eredményeken is mér. A Dixon–Coles korrekció a pontos eredmény log loss értékén mérhető ugyanilyen időrendi felosztással. A két próba eredménye az értékelő oldalon jelenik meg.
 - A megnyitott, valós, jövőbeli meccsek becslése menthető, és a teljesítményoldalon követhető, amikor az import végeredményt hoz. A piacok nyers valószínűségei az elemzésoldalról CSV-be exportálhatók.
 
@@ -91,7 +93,7 @@ A **Beállítások** oldalon az alkalmazás futása közben is készíthetsz SQL
 .venv\Scripts\python.exe main.py --restore "D:\mentések\fiai-mentes.sqlite3"
 ```
 
-A tálcán tartás opcionális. Az óránkénti OpenFootball-frissítések a Gaming Mode aktív állapotában szünetelnek. A forrásfrissítés továbbra is elindítható kézzel. A futó háttérfeladatokat és hibáikat a státuszsáv és a tevékenységnapló mutatja. A tartós forgó napló az adatkönyvtár `logs` almappájában található.
+A tálcán tartás opcionális. Gaming Mode-ban szünetel az ütemezett adatfrissítés, az AI-válasz, a szelvénykeresés és a számításigényes modellértékelés. A program az állapotot ritkábban méri, és szünetelteti az opcionális értesítéseket. A forrásfrissítés továbbra is elindítható kézzel. A futó háttérfeladatokat és hibáikat a státuszsáv és a tevékenységnapló mutatja. A tartós forgó napló az adatkönyvtár `logs` almappájában található.
 
 ## Fejlesztés és összeállítás
 

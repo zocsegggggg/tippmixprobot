@@ -53,6 +53,10 @@ def test_desktop_workflow(tmp_path):
     assert archive.model.rows[0][-1] == "Demó"
     archive.check()
     assert "Utolsó ellenőrzés" in archive.note.text()
+    archive.low.setValue(100)
+    assert archive.model.rowCount() == 0
+    archive.low.setValue(1)
+    assert archive.model.rowCount() == 1
     performance = window.pages["performance"]
     performance.evaluate()
     await_job(app, window)
@@ -69,6 +73,10 @@ def test_desktop_workflow(tmp_path):
     assert not window.matches and dashboard.model.rowCount() == 0
     assert generator.manual.items.count() == 0
     settings = window.pages["system"]
+    settings.game.setChecked(True)
+    generator.generate()
+    assert window.active is None and "Gaming Mode" in generator.summary.text()
+    settings.game.setChecked(False)
     settings.level.setCurrentIndex(1)
     assert analysis.advanced and performance.advanced
     window.set_theme("light")

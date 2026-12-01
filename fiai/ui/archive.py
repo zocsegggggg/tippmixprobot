@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -13,9 +13,9 @@ from PySide6.QtWidgets import (
 from ..analytics import MARKETS
 from ..archive import recheck, settlement
 from ..compliance import SERVICES, ManualRules
-from ..generator import RISK_PROFILES
+from ..generator import RISK_PROFILES, Bounds
 from ..time_ranges import BUDAPEST, now_utc
-from .generator import export_slip, spin
+from .generator import OddsInput, export_slip, spin
 from .widgets import heading, label, table
 
 
@@ -63,6 +63,49 @@ class ArchivePage(QWidget):
         filters.addWidget(self.count)
         filters.addStretch()
         layout.addLayout(filters)
+        refine = QPushButton("Dátum, esély és odds")
+        refine.setCheckable(True)
+        filters.insertWidget(filters.count() - 1, refine)
+        extra = QWidget()
+        extra_row = QHBoxLayout(extra)
+        extra_row.setContentsMargins(0, 0, 0, 0)
+        self.period = QComboBox()
+        for title, days in (
+            ("Bármely mentési dátum", None),
+            ("Ma", 1),
+            ("Utolsó 7 nap", 7),
+            ("Utolsó 30 nap", 30),
+            ("Utolsó 90 nap", 90),
+        ):
+            self.period.addItem(title, days)
+        self.probability = QComboBox()
+        for title, limits in (
+            ("Bármely nyers esély", (0, 1.01)),
+            ("50% alatt", (0, 0.5)),
+            ("50–69%", (0.5, 0.7)),
+            ("70–89%", (0.7, 0.9)),
+            ("90% felett", (0.9, 1.01)),
+        ):
+            self.probability.addItem(title, limits)
+        self.low = OddsInput(1)
+        self.low.setMinimum(1.0)
+        self.high = OddsInput(0)
+        self.low.setAccessibleName("Elmentett szelvény minimum oddsa")
+        self.high.setAccessibleName("Elmentett szelvény maximum oddsa")
+        extra_row.addWidget(self.period)
+        extra_row.addWidget(self.probability)
+        extra_row.addWidget(label("Min. odds"))
+        extra_row.addWidget(self.low)
+        extra_row.addWidget(label("Max. odds"))
+        extra_row.addWidget(self.high)
+        extra_row.addStretch()
+        for widget in (self.period, self.probability):
+            widget.currentIndexChanged.connect(self.refresh)
+        for widget in (self.low, self.high):
+            widget.valueChanged.connect(self.refresh)
+        layout.addWidget(extra)
+        extra.hide()
+        refine.toggled.connect(extra.setVisible)
         self.view, self.model = table(
             ("Szelvény", "Mentve", "Esemény", "Esély", "Összodds", "Állapot")
         )
@@ -105,12 +148,37 @@ class ArchivePage(QWidget):
         mode = self.mode.currentIndex()
         state = self.state.currentText() if self.state.currentIndex() else None
         risk = self.risk.currentIndex() - 1
+        period = self.period.currentData()
+        cutoff = (
+            now_utc().astimezone(BUDAPEST).date() - timedelta(days=period - 1)
+            if period
+            else None
+        )
+        probability_min, probability_max = self.probability.currentData()
+        odds_min, odds_max = self.low.value(), self.high.value() or None
+        try:
+            bounds = Bounds(odds_min, odds_max)
+        except ValueError as error:
+            self.entries = []
+            self.model.replace([])
+            self.details()
+            self.note.setText(str(error))
+            return
         entries = (
             (key, data, settlement(data, self.matches))
             for key, data in self.store.saved_slips()
             if (mode == 0 or data["demo"] == (mode == 2))
             and (risk < 0 or risk == data["risk"])
             and (not self.count.value() or self.count.value() == len(data["events"]))
+            and probability_min <= data["probability"] < probability_max
+            and bounds.contains(data["odds"])
+            and (
+                cutoff is None
+                or datetime.fromisoformat(data["created_at"])
+                .astimezone(BUDAPEST)
+                .date()
+                >= cutoff
+            )
         )
         self.entries = [
             (key, data, result)

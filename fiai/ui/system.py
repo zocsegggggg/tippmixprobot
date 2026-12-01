@@ -373,6 +373,7 @@ class PerformancePage(QWidget):
             lambda: backtest(matches, league=league, since=dates[0], until=dates[1]),
             show,
             on_error=self.metrics.setText,
+            intensive=True,
         )
 
 
@@ -408,7 +409,9 @@ class SystemPage(QWidget):
         content.addWidget(label("Erőforrások", "section"))
         self.stats = label("", "muted")
         content.addWidget(self.stats)
-        self.game = QCheckBox("Gaming Mode · az ütemezett frissítések szüneteltetése")
+        self.game = QCheckBox(
+            "Gaming Mode · szünetelteti a frissítést és a nagy számításokat"
+        )
         self.game.setChecked(store.setting("gaming", False))
         self.game.toggled.connect(
             lambda enabled: (store.set_setting("gaming", enabled), status_change())

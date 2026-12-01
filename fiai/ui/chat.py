@@ -226,6 +226,7 @@ class ChatPage(QWidget):
             run,
             lambda answer: self.insert(answer + "\n\n"),
             finished=done,
+            intensive=True,
             on_error=lambda error: self.insert(f"Az AI-válasz megszakadt. {error}\n\n"),
         ):
             self.last_question = question

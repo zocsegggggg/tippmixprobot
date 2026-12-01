@@ -346,12 +346,18 @@ class AnalysisPage(QWidget):
                             self.note.text() + f" · Adaptív szimuláció: {runs:,} futás."
                         )
 
-                self.submit("Adaptív Monte Carlo", result.simulate_adaptive, show)
+                self.submit(
+                    "Adaptív Monte Carlo",
+                    result.simulate_adaptive,
+                    show,
+                    intensive=True,
+                )
                 return
             self.submit(
                 "Monte Carlo",
                 result.simulate,
                 lambda values: self.render(values) if self.result is result else None,
+                intensive=True,
             )
 
     def select_leg(self):

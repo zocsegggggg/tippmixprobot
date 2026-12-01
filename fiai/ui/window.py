@@ -267,6 +267,10 @@ class Window(QMainWindow):
     def set_monitor(self):
         enabled = self.store.setting("monitor", False)
         gaming = self.store.setting("gaming", False)
+        if gaming:
+            self.pages["chat"].cancelled.set()
+            self.pages["slips"].cancelled.set()
+        self.stats_timer.setInterval(12000 if gaming else 3000)
         if enabled and not self.demo and not gaming:
             self.refresh_timer.start()
             self.monitor.setText("  Figyelés aktív")
@@ -341,7 +345,16 @@ class Window(QMainWindow):
         finished=None,
         notification=False,
         on_error=None,
+        intensive=False,
     ):
+        if intensive and self.store.setting("gaming", False):
+            message = (
+                "A feladat Gaming Mode-ban szünetel. A Beállításokban indíthatod újra."
+            )
+            self.activity(message)
+            if on_error:
+                on_error(message)
+            return False
         if self.active is not None:
             self.status.setText(
                 "Az előző feladat még fut. Próbáld újra a befejezése után."
@@ -362,6 +375,7 @@ class Window(QMainWindow):
                         notification
                         and message
                         and self.store.setting("notifications", False)
+                        and not self.store.setting("gaming", False)
                         and self.tray.isVisible()
                     ):
                         self.tray.showMessage(title, message)

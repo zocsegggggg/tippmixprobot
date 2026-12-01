@@ -439,6 +439,7 @@ class GeneratorPage(QWidget):
             stream=self.summary.setText,
             finished=done,
             on_error=self.summary.setText,
+            intensive=True,
         ):
             self.run_button.setEnabled(False)
             self.stop_button.setEnabled(True)
